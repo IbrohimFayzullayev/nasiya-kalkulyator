@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nasiya kalkulyatori</title>
+<meta name="description" content="Muddatli to‘lov hisobi: ustama, oylik to‘lov va jadval.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f5,#141714);--fg:light-dark(#1b211c,#e9eee9);--mut:light-dark(#566058,#9aa69c);--line:light-dark(#d3d9d3,#343b35);--acc:light-dark(#17633b,#7fd0a0)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:32px 20px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:1.6rem;margin:0}
+.fields,dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin:28px 0}
+label{display:grid;gap:4px;color:var(--mut);font-size:.9rem}
+input,select{font:inherit;font-size:1rem;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:6px;padding:9px 10px;width:100%}
+select option{color:#1b211c;background:#fff}
+input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+dt{color:var(--mut);font-size:.9rem}dd{margin:0;font-size:1.25rem;font-weight:600;font-variant-numeric:tabular-nums}
+#monthly{color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 4px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+#error{min-height:1.5em;margin:0}.note{color:var(--mut);font-size:.9rem}
+</style>
+</head>
+<body><main>
+<header><h1 data-t="title"></h1><select id="lang" aria-label="Til / Язык / Language" style="width:auto"><option value="uz">O‘zbekcha</option><option value="ru">Русский</option><option value="en">English</option></select></header>
+<form class="fields">
+<label><span data-t="price"></span><input id="price" type="number" min="1" step="1" value="10000000"></label>
+<label><span data-t="prepay"></span><input id="prepay" type="number" min="0" step="1" value="3000000"></label>
+<label><span data-t="markup"></span><input id="markup" type="number" min="0" step="any" value="30"></label>
+<label><span data-t="months"></span><input id="months" type="number" min="1" max="60" step="1" value="12"></label>
+</form>
+<p id="error" role="alert"></p>
+<div id="result">
+<dl><div><dt data-t="monthly"></dt><dd id="monthly"></dd></div><div><dt data-t="markupAmount"></dt><dd id="markupAmount"></dd></div><div><dt data-t="total"></dt><dd id="total"></dd></div></dl>
+<table><thead><tr><th data-t="month"></th><th data-t="payment"></th><th data-t="left"></th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+<p class="note" data-t="note"></p>
+</main>
+<script type="module">
+import { calculate } from './nasiya.mjs';
+const T={
+uz:{title:'Nasiya kalkulyatori',price:'Tovar narxi, so‘m',prepay:'Oldindan to‘lov, so‘m',markup:'Ustama, %',months:'Muddat, oy',monthly:'Oylik to‘lov',markupAmount:'Ustama summasi',total:'Jami to‘lov',month:'Oy',payment:'To‘lov',left:'Qoldiq',note:'Hisob taxminiy. Yaxlitlash farqi oxirgi oyga qo‘shiladi. Aniq summalar shartnomada ko‘rsatiladi.',error:'Qiymatlarni tekshiring: oldindan to‘lov narxdan kam, muddat 1–60 oy bo‘lishi kerak.'},
+ru:{title:'Калькулятор рассрочки',price:'Цена товара, сум',prepay:'Предоплата, сум',markup:'Наценка, %',months:'Срок, мес.',monthly:'Платёж в месяц',markupAmount:'Сумма наценки',total:'Всего к оплате',month:'Месяц',payment:'Платёж',left:'Остаток',note:'Расчёт ориентировочный. Разница округления добавляется к последнему платежу. Точные суммы указываются в договоре.',error:'Проверьте значения: предоплата должна быть меньше цены, срок — от 1 до 60 месяцев.'},
+en:{title:'Instalment calculator',price:'Item price, UZS',prepay:'Down payment, UZS',markup:'Markup, %',months:'Term, months',monthly:'Monthly payment',markupAmount:'Markup amount',total:'Total paid',month:'Month',payment:'Payment',left:'Remaining',note:'This is an estimate. The rounding difference is added to the last payment. Exact amounts are set in the contract.',error:'Check the values: the down payment must be below the price and the term 1–60 months.'}};
+const $=id=>document.getElementById(id), fmt=n=>String(n).replace(/\B(?=(\d{3})+$)/g,'\u00a0');
+const num=id=>$(id).value.trim()===''?NaN:Number($(id).value);
+function render(){
+  const t=T[$('lang').value];
+  document.documentElement.lang=$('lang').value; document.title=t.title;
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t[e.dataset.t]);
+  try{
+    const r=calculate({price:num('price'),prepay:num('prepay'),markup:num('markup'),months:num('months')});
+    for(const k of ['monthly','markupAmount','total'])$(k).textContent=fmt(r[k]);
+    let left=r.financed;
+    $('rows').replaceChildren(...r.schedule.map((p,i)=>{left-=p;const tr=document.createElement('tr');tr.append(...[i+1,fmt(p),fmt(left)].map(v=>{const td=document.createElement('td');td.textContent=v;return td}));return tr}));
+    $('error').textContent='';$('result').hidden=false;
+  }catch{ $('error').textContent=t.error;$('result').hidden=true }
+}
+document.querySelector('form').addEventListener('submit',e=>e.preventDefault());
+document.addEventListener('input',render);
+const l=navigator.language.slice(0,2); if(T[l])$('lang').value=l;
+render();
+</script></body></html>

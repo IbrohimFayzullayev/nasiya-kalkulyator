@@ -1,0 +1,10 @@
+{
+  "name": "nasiya-kalkulyator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nasiya (muddatli to'lov) kalkulyatori: ustama, oylik to'lov va to'lov jadvali",
+  "type": "module",
+  "exports": "./nasiya.mjs",
+  "scripts": { "test": "node --test" },
+  "license": "MIT"
+}
